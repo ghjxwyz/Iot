@@ -1,3 +1,4 @@
+
 // ============================================================================
 // ESCLAVE MAX30102 : capteur DFRobot SEN0518 + TinyML pouls + esclave I2C 0x55
 //
@@ -12,10 +13,10 @@
 //   [0] code erreur (0 = aucune)
 //   [1] compteur (augmente a chaque nouvelle mesure)
 //   [2] classe pouls : 0 = repos, 1 = effort_modere, 2 = effort_intense,
-//                      255 = pas de resultat (fenetre pas encore pleine ou mesure invalide)
+//                      255 = fenetre pas encore pleine
 //   [3] confiance en % (0 a 100)
 //   [4] BPM  (0 si mesure invalide)
-//   [5] SpO2 (0 si la SpO2 n'est pas disponible)
+//   [5] SpO2 (0 si mesure invalide)
 //   [6] temps d'inference en ms
 //   [7] score d'anomalie x 10 (plafonne a 255)
 // ============================================================================
@@ -169,8 +170,7 @@ void loop() {
   int spo2 = MAX30102._sHeartbeatSPO2.SPO2;
   float temperature = MAX30102.getTemperature_C();
 
-  // Seul le BPM sert au modele : la SpO2 vaut parfois -1 alors que le BPM est bon
-  bool valide = (bpm > 0);
+  bool valide = (bpm > 0 && spo2 > 0);
 
   Serial.printf("SpO2 = %d %%  |  BPM = %d  |  Temperature = %.1f C  |  %s\n",
                 spo2, bpm, temperature, valide ? "valide" : "INVALIDE (doigt bien pose ?)");
@@ -191,7 +191,6 @@ void loop() {
     mesures_invalides++;
     if (mesures_invalides >= 3) {      // doigt retire : l'historique n'est plus fiable
       remplis = 0;
-      run_classifier_init();           // remet aussi a zero l'etat interne du modele
     }
   }
 
@@ -200,7 +199,7 @@ void loop() {
   trame[2] = classe;
   trame[3] = confiance;
   trame[4] = valide ? (uint8_t)constrain(bpm, 0, 255) : 0;
-  trame[5] = (spo2 > 0) ? (uint8_t)constrain(spo2, 0, 100) : 0;
+  trame[5] = valide ? (uint8_t)constrain(spo2, 0, 100) : 0;
   trame[6] = temps;
   trame[7] = anomalie;
   compteur++;
